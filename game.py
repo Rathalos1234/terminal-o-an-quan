@@ -10,6 +10,8 @@
 # Adding 1 to an index moves to the next square around the loop.
 # "% 12" brings us back to square 0 after square 11.
 
+import time
+
 LEFT_QUAN = 11
 RIGHT_QUAN = 5
 QUAN_SQUARES = [RIGHT_QUAN, LEFT_QUAN]
@@ -19,6 +21,10 @@ PLAYER_SQUARES = [[0, 1, 2, 3, 4], [10, 9, 8, 7, 6]]
 
 QUAN_POINTS = 10
 DAN_PER_SQUARE = 5
+
+# How many seconds to wait after each drop, so the moves are easy to follow.
+# Make it smaller to speed the game up, or 0 for no waiting.
+PAUSE = 0.5
 
 
 # ---------- The rules ----------
@@ -57,6 +63,7 @@ def get_step(player, direction):
 def sow(board, start, step):
     # Pick up a square and drop the pieces one by one. If the square after
     # the last drop has dan in it, pick those up and keep going.
+    # The board is shown after every drop.
     # Returns the square where the last piece landed.
     position = start
     keep_sowing = True
@@ -70,6 +77,10 @@ def sow(board, start, step):
             position = (position + step) % 12
             board[position] += 1
             hand -= 1
+            print("  Drops 1 in {}. {} left in hand.".format(
+                square_name(position), hand))
+            show_squares(board)
+            time.sleep(PAUSE)
 
         next_square = (position + step) % 12
         if board[next_square] == 0 or next_square in QUAN_SQUARES:
@@ -92,6 +103,8 @@ def capture(board, position, step):
         print("  Captures {} from {}!".format(board[target], square_name(target)))
         captured += board[target]
         board[target] = 0
+        show_squares(board)
+        time.sleep(PAUSE)
         empty_square = (target + step) % 12
         target = (target + 2 * step) % 12
 
@@ -139,18 +152,22 @@ def row_text(board, player):
     return "|".join(cells)
 
 
-def show_board(board, names, scores):
-    numbers = "       1    2    3    4    5"
+def show_squares(board):
+    # Draws only the squares, without the names and scores.
     border = "+----+----+----+----+----+----+----+"
-
-    print()
-    print(numbers + "         {} (top): {} points".format(names[1], scores[1]))
     print(border)
     print("|    |" + row_text(board, 1) + "|    |")
     print("|" + cell(board[LEFT_QUAN]) + "|----+----+----+----+----|"
           + cell(board[RIGHT_QUAN]) + "|")
     print("|    |" + row_text(board, 0) + "|    |")
     print(border)
+
+
+def show_board(board, names, scores):
+    numbers = "       1    2    3    4    5"
+    print()
+    print(numbers + "         {} (top): {} points".format(names[1], scores[1]))
+    show_squares(board)
     print(numbers + "         {} (bottom): {} points".format(names[0], scores[0]))
     print()
 
