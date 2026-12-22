@@ -177,7 +177,7 @@ def show_rules():
     print("The game ends when both quan squares are empty. You keep the dan")
     print("left on your side, and the most points wins.")
     print()
-    print("Type q on your turn to quit.")
+    print("On your turn, type h to see these rules again, or q to quit.")
     print()
 
 
@@ -201,15 +201,20 @@ def ask_name(number):
     return name
 
 
-def ask_square(board, player):
+def ask_square(board, names, scores, player):
     # Keeps asking until the answer is allowed.
     # Returns an index on the board, or None if the player wants to quit.
     while True:
-        answer = input("Pick a square (1-5): ").strip().lower()
+        answer = input("Pick a square (1-5, or h for the rules): ").strip().lower()
         if answer == "q":
             return None
+        if answer == "h":
+            # Show the board again too, because the rules push it off screen.
+            show_rules()
+            show_board(board, names, scores)
+            continue
         if answer not in ["1", "2", "3", "4", "5"]:
-            print("Please type a number from 1 to 5, or q to quit.")
+            print("Please type a number from 1 to 5, h for the rules, or q to quit.")
             continue
 
         square = PLAYER_SQUARES[player][int(answer) - 1]
@@ -250,7 +255,7 @@ def play():
         show_board(board, names, scores)
         print("{}'s turn".format(names[player]))
 
-        square = ask_square(board, player)
+        square = ask_square(board, names, scores, player)
         if square == None:
             print("Thanks for playing!")
             return
