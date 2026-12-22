@@ -1,0 +1,281 @@
+# O An Quan: a traditional Vietnamese board game for two players.
+# Run it with: python3 game.py
+#
+# The board is a list of 12 numbers. Think of the squares as a loop:
+#
+#          10   9   8   7   6       <- Player 2's squares
+#     11                       5    <- quan squares (one at each end)
+#           0   1   2   3   4       <- Player 1's squares
+#
+# Adding 1 to an index moves to the next square around the loop.
+# "% 12" brings us back to square 0 after square 11.
+
+LEFT_QUAN = 11
+RIGHT_QUAN = 5
+QUAN_SQUARES = [RIGHT_QUAN, LEFT_QUAN]
+
+# Each player's squares, listed from left to right on the screen.
+PLAYER_SQUARES = [[0, 1, 2, 3, 4], [10, 9, 8, 7, 6]]
+
+QUAN_POINTS = 10
+DAN_PER_SQUARE = 5
+
+
+# ---------- The rules ----------
+
+def new_board():
+    # Every number is worth points: a dan is 1 and a quan is 10.
+    dan_squares = [DAN_PER_SQUARE for i in range(5)]
+    return dan_squares + [QUAN_POINTS] + dan_squares + [QUAN_POINTS]
+
+
+def side_is_empty(board, player):
+    for square in PLAYER_SQUARES[player]:
+        if board[square] > 0:
+            return False
+    return True
+
+
+def game_is_over(board):
+    return board[LEFT_QUAN] == 0 and board[RIGHT_QUAN] == 0
+
+
+def get_step(player, direction):
+    # Player 1's squares count up from left to right (0 to 4), but
+    # Player 2's count down (10 to 6). So "right" is +1 for Player 1
+    # and -1 for Player 2.
+    if player == 0:
+        step = 1
+    else:
+        step = -1
+
+    if direction == "l":
+        step = step * -1
+    return step
+
+
+def sow(board, start, step):
+    # Pick up a square and drop the pieces one by one. If the square after
+    # the last drop has dan in it, pick those up and keep going.
+    # Returns the square where the last piece landed.
+    position = start
+    keep_sowing = True
+
+    while keep_sowing:
+        hand = board[position]
+        board[position] = 0
+        print("  Picks up {} from {}.".format(hand, square_name(position)))
+
+        while hand > 0:
+            position = (position + step) % 12
+            board[position] += 1
+            hand -= 1
+
+        next_square = (position + step) % 12
+        if board[next_square] == 0 or next_square in QUAN_SQUARES:
+            keep_sowing = False
+        else:
+            position = next_square
+
+    return position
+
+
+def capture(board, position, step):
+    # An empty square followed by a full one means the full one is captured.
+    # This repeats for as long as the empty-then-full pattern continues.
+    # Returns the number of points captured.
+    captured = 0
+    empty_square = (position + step) % 12
+    target = (position + 2 * step) % 12
+
+    while board[empty_square] == 0 and board[target] > 0:
+        print("  Captures {} from {}!".format(board[target], square_name(target)))
+        captured += board[target]
+        board[target] = 0
+        empty_square = (target + step) % 12
+        target = (target + 2 * step) % 12
+
+    return captured
+
+
+def refill_side(board, scores, player):
+    # A player with an empty side pays 5 points to put 1 dan in each square.
+    # A score below 0 means the player has borrowed from the opponent.
+    for square in PLAYER_SQUARES[player]:
+        board[square] = 1
+    scores[player] -= 5
+
+
+def collect_remaining(board, scores):
+    # At the end, each player keeps the dan left on their own side.
+    for player in range(2):
+        for square in PLAYER_SQUARES[player]:
+            scores[player] += board[square]
+            board[square] = 0
+
+
+# ---------- Showing things on the screen ----------
+
+def square_name(square):
+    if square == LEFT_QUAN:
+        return "the left quan square"
+    if square == RIGHT_QUAN:
+        return "the right quan square"
+    if square < RIGHT_QUAN:
+        return "bottom square {}".format(square + 1)
+    return "top square {}".format(LEFT_QUAN - square)
+
+
+def cell(number):
+    # Add spaces so that every number takes up the same width.
+    text = str(number)
+    while len(text) < 3:
+        text = " " + text
+    return text + " "
+
+
+def row_text(board, player):
+    cells = [cell(board[square]) for square in PLAYER_SQUARES[player]]
+    return "|".join(cells)
+
+
+def show_board(board, names, scores):
+    numbers = "       1    2    3    4    5"
+    border = "+----+----+----+----+----+----+----+"
+
+    print()
+    print(numbers + "         {} (top): {} points".format(names[1], scores[1]))
+    print(border)
+    print("|    |" + row_text(board, 1) + "|    |")
+    print("|" + cell(board[LEFT_QUAN]) + "|----+----+----+----+----|"
+          + cell(board[RIGHT_QUAN]) + "|")
+    print("|    |" + row_text(board, 0) + "|    |")
+    print(border)
+    print(numbers + "         {} (bottom): {} points".format(names[0], scores[0]))
+    print()
+
+
+def show_rules():
+    print("=== O AN QUAN ===")
+    print()
+    print("The big squares at the two ends each hold a quan, worth 10 points.")
+    print("The small squares hold dan, worth 1 point each.")
+    print()
+    print("Player 1 has the bottom row and player 2 has the top row. Left and")
+    print("right are always the way you see them on the screen.")
+    print()
+    print("On your turn, pick one of your squares and a direction. Its pieces")
+    print("are dropped one by one into the next squares. Then look at the")
+    print("square after the last drop:")
+    print("  - It has dan: pick them up and keep dropping.")
+    print("  - It is empty, but the one after it is not: capture that one.")
+    print("    You can capture again if the same pattern follows.")
+    print("  - Two empty squares, or a quan square with pieces: turn over.")
+    print()
+    print("If your side is empty, you pay 5 points to put 1 dan in each square.")
+    print("If you can't afford it you borrow, and your score goes below 0.")
+    print("The game ends when both quan squares are empty. You keep the dan")
+    print("left on your side, and the most points wins.")
+    print()
+    print("Type q on your turn to quit.")
+    print()
+
+
+def show_result(names, scores):
+    print("Final score: {} {}, {} {}".format(
+        names[0], scores[0], names[1], scores[1]))
+    if scores[0] > scores[1]:
+        print("{} wins!".format(names[0]))
+    elif scores[1] > scores[0]:
+        print("{} wins!".format(names[1]))
+    else:
+        print("It's a tie!")
+
+
+# ---------- Asking the players ----------
+
+def ask_name(number):
+    name = input("Name of player {}: ".format(number)).strip()
+    if name == "":
+        name = "Player {}".format(number)
+    return name
+
+
+def ask_square(board, player):
+    # Keeps asking until the answer is allowed.
+    # Returns an index on the board, or None if the player wants to quit.
+    while True:
+        answer = input("Pick a square (1-5): ").strip().lower()
+        if answer == "q":
+            return None
+        if answer not in ["1", "2", "3", "4", "5"]:
+            print("Please type a number from 1 to 5, or q to quit.")
+            continue
+
+        square = PLAYER_SQUARES[player][int(answer) - 1]
+        if board[square] == 0:
+            print("That square is empty. Pick another one.")
+            continue
+        return square
+
+
+def ask_direction():
+    # Returns "l" or "r", or None if the player wants to quit.
+    while True:
+        answer = input("Direction, left or right (l/r): ").strip().lower()
+        if answer == "q":
+            return None
+        if answer in ["l", "left"]:
+            return "l"
+        if answer in ["r", "right"]:
+            return "r"
+        print("Please type l or r, or q to quit.")
+
+
+# ---------- Playing the game ----------
+
+def play():
+    show_rules()
+    names = [ask_name(1), ask_name(2)]
+    board = new_board()
+    scores = [0, 0]
+    player = 0
+
+    while not game_is_over(board):
+        if side_is_empty(board, player):
+            print("{}'s side is empty, so they pay 5 points to refill it.".format(
+                names[player]))
+            refill_side(board, scores, player)
+
+        show_board(board, names, scores)
+        print("{}'s turn".format(names[player]))
+
+        square = ask_square(board, player)
+        if square == None:
+            print("Thanks for playing!")
+            return
+        direction = ask_direction()
+        if direction == None:
+            print("Thanks for playing!")
+            return
+
+        print()
+        step = get_step(player, direction)
+        last_square = sow(board, square, step)
+        captured = capture(board, last_square, step)
+        scores[player] += captured
+        print("{} captured {} points this turn.".format(names[player], captured))
+
+        # Switch players: 0 becomes 1, and 1 becomes 0.
+        player = 1 - player
+
+    print()
+    print("Both quan squares are empty, so the game is over!")
+    collect_remaining(board, scores)
+    show_board(board, names, scores)
+    show_result(names, scores)
+
+
+# Only start the game when this file is run, not when it is imported.
+if __name__ == "__main__":
+    play()
