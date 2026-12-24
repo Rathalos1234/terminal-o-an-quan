@@ -22,6 +22,10 @@ PLAYER_SQUARES = [[0, 1, 2, 3, 4], [10, 9, 8, 7, 6]]
 QUAN_POINTS = 10
 DAN_PER_SQUARE = 5
 
+# A quan with fewer dan than this in its square is a "quan non" (young quan).
+# It can't be captured. Set this to 0 to play without the quan non rule.
+QUAN_NON_LIMIT = 5
+
 # How many seconds to wait after each drop, so the moves are easy to follow.
 # Make it smaller to speed the game up, or 0 for no waiting.
 PAUSE = 0.5
@@ -44,6 +48,15 @@ def side_is_empty(board, player):
 
 def game_is_over(board):
     return board[LEFT_QUAN] == 0 and board[RIGHT_QUAN] == 0
+
+
+def is_quan_non(board, quan_left, square):
+    # quan_left tells us which quan squares still have their quan. Once the
+    # quan is captured, any dan dropped there later can be captured freely.
+    if square not in QUAN_SQUARES or not quan_left[square]:
+        return False
+    dan = board[square] - QUAN_POINTS
+    return dan < QUAN_NON_LIMIT
 
 
 def get_step(player, direction):
@@ -91,18 +104,25 @@ def sow(board, start, step):
     return position
 
 
-def capture(board, position, step):
+def capture(board, quan_left, position, step):
     # An empty square followed by a full one means the full one is captured.
-    # This repeats for as long as the empty-then-full pattern continues.
+    # This repeats for as long as the empty-then-full pattern continues,
+    # but a quan non can't be captured, so reaching one ends the turn.
     # Returns the number of points captured.
     captured = 0
     empty_square = (position + step) % 12
     target = (position + 2 * step) % 12
 
     while board[empty_square] == 0 and board[target] > 0:
+        if is_quan_non(board, quan_left, target):
+            print("  Can't capture {}: it is a quan non.".format(square_name(target)))
+            break
+
         print("  Captures {} from {}!".format(board[target], square_name(target)))
         captured += board[target]
         board[target] = 0
+        if target in QUAN_SQUARES:
+            quan_left[target] = False
         show_squares(board)
         time.sleep(PAUSE)
         empty_square = (target + step) % 12
@@ -178,7 +198,8 @@ def show_rules():
     print("The big squares at the two ends each hold a quan, worth 10 points.")
     print("The small squares hold dan, worth 1 point each.")
     print()
-    print("Player 1 has the bottom row and player 2 has the top row. Left and")
+    print("Agree on who goes first, or play rock paper scissors. That person is")
+    print("player 1 and has the bottom row. Player 2 has the top row. Left and")
     print("right are always the way you see them on the screen.")
     print()
     print("On your turn, pick one of your squares and a direction. Its pieces")
@@ -189,8 +210,13 @@ def show_rules():
     print("    You can capture again if the same pattern follows.")
     print("  - Two empty squares, or a quan square with pieces: turn over.")
     print()
+    print("A quan with fewer than {} dan in its square is a \"quan non\" (young".format(
+        QUAN_NON_LIMIT))
+    print("quan). You can't capture it, and trying to ends your turn.")
+    print()
     print("If your side is empty, you pay 5 points to put 1 dan in each square.")
-    print("If you can't afford it you borrow, and your score goes below 0.")
+    print("If you can't afford it you borrow from the other player, and your")
+    print("score goes below 0 until you pay it back.")
     print("The game ends when both quan squares are empty. You keep the dan")
     print("left on your side, and the most points wins.")
     print()
@@ -260,6 +286,7 @@ def play():
     show_rules()
     names = [ask_name(1), ask_name(2)]
     board = new_board()
+    quan_left = {LEFT_QUAN: True, RIGHT_QUAN: True}
     scores = [0, 0]
     player = 0
 
@@ -284,7 +311,7 @@ def play():
         print()
         step = get_step(player, direction)
         last_square = sow(board, square, step)
-        captured = capture(board, last_square, step)
+        captured = capture(board, quan_left, last_square, step)
         scores[player] += captured
         print("{} captured {} points this turn.".format(names[player], captured))
 
