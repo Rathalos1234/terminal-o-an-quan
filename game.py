@@ -30,6 +30,26 @@ QUAN_NON_LIMIT = 5
 # Make it smaller to speed the game up, or 0 for no waiting.
 PAUSE = 0.5
 
+# The title is a list of lines, so it can be shown one line at a time.
+TITLE = [
+    "+-----------------------------------------------------------+",
+    "|                                                           |",
+    "|     #       #   #                                         |",
+    "|    # #       ###                                          |",
+    "|                                                           |",
+    "|    ###       ###   #   #      ###   #   #   ###   #   #   |",
+    "|   #   #     #   #  ##  #     #   #  #   #  #   #  ##  #   |",
+    "|   #   #     #####  # # #     # # #  #   #  #####  # # #   |",
+    "|   #   #     #   #  #  ##     #  #   #   #  #   #  #  ##   |",
+    "|    ###      #   #  #   #      ## #   ###   #   #  #   #   |",
+    "|                                                           |",
+    "|             o o o o o   (( QUAN ))   o o o o o            |",
+    "|            A traditional Vietnamese board game            |",
+    "|                                                           |",
+    "+-----------------------------------------------------------+",
+]
+TITLE_PAUSE = 0.1
+
 
 # ---------- The rules ----------
 
@@ -192,8 +212,16 @@ def show_board(board, names, scores):
     print()
 
 
+def show_title():
+    print()
+    for line in TITLE:
+        print(line)
+        time.sleep(TITLE_PAUSE)
+    print()
+
+
 def show_rules(quan_non_on):
-    print("=== O AN QUAN ===")
+    print("=== HOW TO PLAY ===")
     print()
     print("The big squares at the two ends each hold a quan, worth 10 points.")
     print("The small squares hold dan, worth 1 point each.")
@@ -300,6 +328,7 @@ def ask_direction():
 # ---------- Playing the game ----------
 
 def play():
+    show_title()
     quan_non_on = ask_quan_non()
     print()
     show_rules(quan_non_on)
