@@ -23,7 +23,7 @@ QUAN_POINTS = 10
 DAN_PER_SQUARE = 5
 
 # A quan with fewer dan than this in its square is a "quan non" (young quan).
-# It can't be captured. Set this to 0 to play without the quan non rule.
+# It can't be captured if the players choose to play with the quan non rule.
 QUAN_NON_LIMIT = 5
 
 # How many seconds to wait after each drop, so the moves are easy to follow.
@@ -104,17 +104,17 @@ def sow(board, start, step):
     return position
 
 
-def capture(board, quan_left, position, step):
+def capture(board, quan_left, quan_non_on, position, step):
     # An empty square followed by a full one means the full one is captured.
     # This repeats for as long as the empty-then-full pattern continues,
-    # but a quan non can't be captured, so reaching one ends the turn.
+    # but if the quan non rule is on, reaching a quan non ends the turn.
     # Returns the number of points captured.
     captured = 0
     empty_square = (position + step) % 12
     target = (position + 2 * step) % 12
 
     while board[empty_square] == 0 and board[target] > 0:
-        if is_quan_non(board, quan_left, target):
+        if quan_non_on and is_quan_non(board, quan_left, target):
             print("  Can't capture {}: it is a quan non.".format(square_name(target)))
             break
 
@@ -192,7 +192,7 @@ def show_board(board, names, scores):
     print()
 
 
-def show_rules():
+def show_rules(quan_non_on):
     print("=== O AN QUAN ===")
     print()
     print("The big squares at the two ends each hold a quan, worth 10 points.")
@@ -210,9 +210,12 @@ def show_rules():
     print("    You can capture again if the same pattern follows.")
     print("  - Two empty squares, or a quan square with pieces: turn over.")
     print()
-    print("A quan with fewer than {} dan in its square is a \"quan non\" (young".format(
-        QUAN_NON_LIMIT))
-    print("quan). You can't capture it, and trying to ends your turn.")
+    if quan_non_on:
+        print("A quan with fewer than {} dan in its square is a \"quan non\" (young".format(
+            QUAN_NON_LIMIT))
+        print("quan). You can't capture it, and trying to ends your turn.")
+    else:
+        print("The quan non rule is off, so a quan can be captured at any time.")
     print()
     print("If your side is empty, you pay 5 points to put 1 dan in each square.")
     print("If you can't afford it you borrow from the other player, and your")
@@ -244,7 +247,21 @@ def ask_name(number):
     return name
 
 
-def ask_square(board, names, scores, player):
+def ask_quan_non():
+    # Returns True to play with the quan non rule, or False to play without it.
+    print("A \"quan non\" is a quan with fewer than {} dan in its square.".format(
+        QUAN_NON_LIMIT))
+    print("With the quan non rule, it can't be captured.")
+    while True:
+        answer = input("Play with the quan non rule? (y/n): ").strip().lower()
+        if answer in ["y", "yes"]:
+            return True
+        if answer in ["n", "no"]:
+            return False
+        print("Please type y or n.")
+
+
+def ask_square(board, names, scores, player, quan_non_on):
     # Keeps asking until the answer is allowed.
     # Returns an index on the board, or None if the player wants to quit.
     while True:
@@ -253,7 +270,7 @@ def ask_square(board, names, scores, player):
             return None
         if answer == "h":
             # Show the board again too, because the rules push it off screen.
-            show_rules()
+            show_rules(quan_non_on)
             show_board(board, names, scores)
             continue
         if answer not in ["1", "2", "3", "4", "5"]:
@@ -283,7 +300,9 @@ def ask_direction():
 # ---------- Playing the game ----------
 
 def play():
-    show_rules()
+    quan_non_on = ask_quan_non()
+    print()
+    show_rules(quan_non_on)
     names = [ask_name(1), ask_name(2)]
     board = new_board()
     quan_left = {LEFT_QUAN: True, RIGHT_QUAN: True}
@@ -299,7 +318,7 @@ def play():
         show_board(board, names, scores)
         print("{}'s turn".format(names[player]))
 
-        square = ask_square(board, names, scores, player)
+        square = ask_square(board, names, scores, player, quan_non_on)
         if square == None:
             print("Thanks for playing!")
             return
@@ -311,7 +330,7 @@ def play():
         print()
         step = get_step(player, direction)
         last_square = sow(board, square, step)
-        captured = capture(board, quan_left, last_square, step)
+        captured = capture(board, quan_left, quan_non_on, last_square, step)
         scores[player] += captured
         print("{} captured {} points this turn.".format(names[player], captured))
 
